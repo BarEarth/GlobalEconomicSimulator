@@ -20,7 +20,7 @@ v2.2.0에는 10개국, 월별 시뮬레이션, 12개 장기 개발 영역, 200�
 | 기존 작업용 프로젝트 | `UnityProject\GES_unity` 확인 | `Assets`, `Packages`, `ProjectSettings`의 원본 비교 대상 107개 파일 중 C#·설정 등 105개 일치. 패키지 두 파일은 Visual Studio 패키지 버전 2.0.29로 원본 2.0.28보다 앞섬 |
 | 별도 v2.3.0 작업 복사본 | `work\GES_v2.3.0` 생성 | 기준본의 `Assets`, `Packages`, `ProjectSettings` 107개 파일과 Git 정규화 해시가 모두 일치. `Library`, `Temp`, `Logs` 캐시는 복사하지 않음. 원본과 Google Drive의 기존 작업 폴더는 변경하지 않음 |
 | Git 저장소 | 기존 `GES_unity\.git`은 `D:\GES_GitMetadata\GES_unity.git`을 가리킴 | 기존 저장소는 `main`, 커밋 없음, 112개 경로 최초 추가 스테이징 상태. 해당 저장소와 메타데이터는 변경하지 않음 |
-| v2.3.0 브랜치 | 별도 복사본과 GitHub에 준비 | 로컬 `v2.3.0` 기준 커밋은 `3bb649a`. GitHub `v2.3.0`은 인수인계 문서를 포함하며 API로 생성된 커밋 `23751ff`를 가리킴 |
+| v2.3.0 브랜치 | 별도 복사본과 GitHub에 준비 | 로컬 `v2.3.0` 기준 커밋은 `3bb649a`. GitHub `v2.3.0`은 인수인계 문서와 저장소 설정 갱신을 포함함. 원격 커밋은 GitHub API로 생성되어 로컬 SHA와 다름 |
 | GitHub 연결 | `origin` 설정 및 업로드 완료 | `https://github.com/BarEarth/GlobalEconomicSimulator.git`은 **Public**. `main`에 v2.2.0 기준 파일 112개, `v2.3.0`에 인수인계 문서를 포함해 업로드하고 대표 파일을 대조함 |
 | 동기화 구조 | 사용자가 지정한 GDrive 경로 확인 | 실제 Google Drive 앱의 동기화/오프라인 상태는 별도 검증하지 않음 |
 | Unity 및 코드 상태 | 원본과 작업용 프로젝트 모두 `6000.6.11f1` | 코드 비교는 정적 파일 확인만 수행. Unity 에디터 실행·컴파일은 하지 않음 |
@@ -243,7 +243,7 @@ v2.2.0에는 10개국, 월별 시뮬레이션, 12개 장기 개발 영역, 200�
 ## 10. 다음 진행에 필요한 연결
 
 - 개발 복사본은 `work\GES_v2.3.0`, 로컬 브랜치는 `v2.3.0`, 기준 커밋은 `3bb649a`다. `origin`은 `https://github.com/BarEarth/GlobalEconomicSimulator.git`이며 저장소 공개 범위는 Public이다.
-- 원격 `main`은 커밋 `60ac572`에서 v2.2.0 기준 파일을 포함하고, 원격 `v2.3.0`은 `23751ff`에서 같은 기준 파일과 이 문서를 포함한다. GitHub에서 대표 C# 파일, 설정 파일, 이 문서와 PNG blob을 확인했다.
+- 원격 `main`은 v2.2.0 기준 파일을 포함하고, 원격 `v2.3.0`은 같은 기준 파일과 이 문서를 포함한다. GitHub에서 대표 C# 파일, 설정 파일, 이 문서와 PNG blob을 확인했다.
 - 로컬 GitHub Credential Manager가 이 환경에서 자격 증명을 저장하지 못해 Git CLI push는 실패했다. remote URL은 설정했지만 GitHub API로 원격 커밋을 생성했으므로 로컬 커밋 해시는 원격과 다르며 upstream 추적도 아직 설정되지 않았다. 이후의 일반 push 전에 로컬 이력을 원격에 안전하게 정렬하고 Git 인증을 마쳐야 한다.
 - 사용자 요청에 따라 기존 공개 저장소를 사용했다. 그 과정 전 먼저 생성된 비공개 `BarEarth/GES-v2.3.0` 저장소는 비어 있으며 업로드되지 않았다.
 - Google Drive 경로는 읽을 수 있었으나 실제 동기화/오프라인 파일 상태와 원본 ACL은 미확인이다. v2.3.0 브랜치가 현재 C: Codex 작업공간에 있으므로 다른 PC로 가져가려면 GitHub 또는 지정 동기화 경로에 안전하게 전달해야 한다.
