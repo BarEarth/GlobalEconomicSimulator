@@ -61,8 +61,8 @@ namespace GES.Core
                 // at its saved date and must not silently advance another 12 months.
                 for (int i = 0; !loadedExistingSave && i < AutoRunMonths; i++)
                 {
-                    integratedEngine.PrepareNextMonth(world);
-                    world = engine.CalculateNextMonth(world);
+                    CountryMonthlyImpulse[] impulses = integratedEngine.PrepareNextMonth(world);
+                    world = engine.CalculateNextMonth(world, impulses);
                     integratedEngine.Step(world);
                     RecordSnapshot();
                 }
@@ -91,8 +91,8 @@ namespace GES.Core
             {
                 for (int i = 0; i < count; i++)
                 {
-                    integratedEngine.PrepareNextMonth(world);
-                    world = engine.CalculateNextMonth(world);
+                    CountryMonthlyImpulse[] impulses = integratedEngine.PrepareNextMonth(world);
+                    world = engine.CalculateNextMonth(world, impulses);
                     integratedEngine.Step(world);
                     RecordSnapshot();
                 }
@@ -150,3 +150,4 @@ namespace GES.Core
         }
     }
 }
+

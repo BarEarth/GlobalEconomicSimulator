@@ -12,11 +12,14 @@ namespace GES.UI
     /// <summary>Lightweight runtime dashboard. Uses Unity IMGUI to avoid extra UI package dependencies.</summary>
     public sealed class GESDashboard : MonoBehaviour
     {
-        private const string ProgramVersion = "v2.2.0";
+        private const string ProgramVersion = "v2.3.0";
 
         private GESBootstrap bootstrap;
         private int selectedCountry = 0;
         private int selectedChartMetric = 0;
+        private bool showIndustryChart;
+        private int selectedIndustry;
+        private int selectedIndustryMetric;
         private Vector2 countryScroll;
         private GUIStyle titleStyle, sectionStyle, bodyStyle, mutedStyle, valueStyle, buttonStyle, smallStyle, versionStyle;
         private Texture2D pixel;
@@ -77,8 +80,13 @@ namespace GES.UI
             float rightX = margin + leftW + gap;
             float rightW = w - rightX - margin;
             float chartH = Mathf.Max(220, h*0.38f);
-            DrawPanel(new Rect(margin,contentY,leftW,chartH), "ECONOMIC INDICATOR CHART", "지표 선택 · 국가별 월간 시뮬레이션 이력");
-            DrawMetricChart(new Rect(margin+18,contentY+58,leftW-36,chartH-76), selected.countryId);
+            DrawPanel(new Rect(margin,contentY,leftW,chartH), showIndustryChart ? "INDUSTRY COST & OUTPUT" : "ECONOMIC INDICATOR CHART",
+                showIndustryChart ? "산업별 월간 생산·투입원가·가격·영업이익률" : "지표 선택 · 국가별 월간 시뮬레이션 이력");
+            if (GUI.Button(new Rect(margin+leftW-184,contentY+8,82,25), "거시 지표", buttonStyle)) showIndustryChart = false;
+            if (GUI.Button(new Rect(margin+leftW-96,contentY+8,82,25), "산업 원가", buttonStyle)) showIndustryChart = true;
+            Rect chartRect = new Rect(margin+18,contentY+58,leftW-36,chartH-76);
+            if (showIndustryChart) DrawIndustryChart(chartRect, selected.countryId);
+            else DrawMetricChart(chartRect, selected.countryId);
             DrawPanel(new Rect(rightX,contentY,rightW,chartH), "COUNTRY SELECTOR", "국가를 선택하면 지표와 차트가 바뀝니다");
             DrawCountryList(new Rect(rightX+12,contentY+57,rightW-24,chartH-70));
 
@@ -361,6 +369,101 @@ namespace GES.UI
             }
         }
 
+        private static readonly string[] IndustryNames = {
+            "Agriculture", "Energy", "Mining", "Manufacturing", "Construction", "Transport", "Services", "Technology"
+        };
+        private static readonly string[] IndustryMetricNames = { "생산량", "단위원가", "제품가격", "영업이익률" };
+        private static readonly string[] IndustryMetricUnits = { "십억 USD", "지수", "지수", "%" };
+
+        private void DrawIndustryChart(Rect r, string countryId)
+        {
+            GUI.BeginGroup(r);
+            Rect local = new Rect(0, 0, r.width, r.height);
+            DrawRect(local, new Color(0.045f,0.064f,0.096f));
+            float gap = 3f;
+            float industryButtonW = (local.width - 10f - 7f * gap) / 8f;
+            for (int i = 0; i < IndustryNames.Length; i++)
+            {
+                Rect br = new Rect(5f + i * (industryButtonW + gap), 3f, industryButtonW, 23f);
+                Color old = GUI.color;
+                if (selectedIndustry == i) GUI.color = new Color(0.28f, 0.55f, 0.76f);
+                if (GUI.Button(br, IndustryNames[i], buttonStyle)) selectedIndustry = i;
+                GUI.color = old;
+            }
+            float metricW = (local.width - 10f - 3f * gap) / 4f;
+            for (int i = 0; i < IndustryMetricNames.Length; i++)
+            {
+                Rect br = new Rect(5f + i * (metricW + gap), 29f, metricW, 23f);
+                Color old = GUI.color;
+                if (selectedIndustryMetric == i) GUI.color = new Color(0.28f, 0.55f, 0.76f);
+                if (GUI.Button(br, IndustryMetricNames[i], buttonStyle)) selectedIndustryMetric = i;
+                GUI.color = old;
+            }
+
+            IntegratedMonthSnapshot[] history = bootstrap.IntegratedState == null ? null : bootstrap.IntegratedState.history;
+            float plotTop = 60f;
+            if (history == null || history.Length < 2)
+            {
+                GUI.Label(new Rect(8,plotTop,local.width-16,34),"산업 월별 기록이 두 달 이상 쌓이면 추세를 표시합니다.",bodyStyle);
+                GUI.EndGroup(); return;
+            }
+            var values = new List<float>(); var periods = new List<string>();
+            string industryId = IndustryNames[Mathf.Clamp(selectedIndustry,0,IndustryNames.Length-1)];
+            foreach (IntegratedMonthSnapshot snapshot in history)
+            {
+                IndustryAccount account = FindIndustry(snapshot, countryId, industryId);
+                if (account == null) continue;
+                values.Add((float)GetIndustryMetric(account, selectedIndustryMetric));
+                periods.Add(snapshot.year+"-"+snapshot.month.ToString("00"));
+            }
+            if (values.Count < 2) { GUI.EndGroup(); return; }
+
+            float min=values[0], max=values[0];
+            foreach(float value in values){min=Mathf.Min(min,value);max=Mathf.Max(max,value);}
+            float padding=Mathf.Max(Mathf.Abs(max-min)*.12f,Mathf.Max(Mathf.Abs(max)*.002f,.01f));
+            min-=padding; max+=padding;
+            float range=Mathf.Max(max-min,.01f), plotLeft=58f, plotRight=local.width-12f, plotBottom=local.height-24f;
+            float plotWidth=Mathf.Max(1f,plotRight-plotLeft), plotHeight=Mathf.Max(1f,plotBottom-plotTop);
+            for(int g=0;g<=4;g++)
+            {
+                float y=plotTop+plotHeight*g/4f;
+                DrawRect(new Rect(plotLeft,y,plotWidth,1),new Color(.16f,.2f,.27f));
+                GUI.Label(new Rect(2,y-7,53,15), (max-(max-min)*g/4f).ToString("0.##"),mutedStyle);
+            }
+            Vector2 previous=Vector2.zero;
+            for(int i=0;i<values.Count;i++)
+            {
+                float x=plotLeft+plotWidth*i/(values.Count-1f);
+                float normalized=Mathf.Clamp01((values[i]-min)/range);
+                Vector2 current=new Vector2(x,plotBottom-normalized*plotHeight);
+                if(i>0) DrawClippedLine(previous,current,plotLeft,plotTop,plotRight,plotBottom,2f,new Color(.35f,.82f,.55f));
+                previous=current;
+            }
+            GUI.Label(new Rect(plotLeft,local.height-18,150,15),periods[0],mutedStyle);
+            GUI.Label(new Rect(local.width-160,local.height-18,150,15),periods[periods.Count-1]+" · "+IndustryMetricUnits[selectedIndustryMetric],mutedStyle);
+            GUI.EndGroup();
+        }
+
+        private static IndustryAccount FindIndustry(IntegratedMonthSnapshot snapshot, string countryId, string industryId)
+        {
+            if (snapshot == null || snapshot.industries == null) return null;
+            foreach (IndustryAccount account in snapshot.industries)
+                if (account != null && account.countryId == countryId && account.industryId == industryId) return account;
+            return null;
+        }
+
+        private static double GetIndustryMetric(IndustryAccount account, int metric)
+        {
+            switch (metric)
+            {
+                case 0: return account.output;
+                case 1: return account.unitCostIndex;
+                case 2: return account.outputPriceIndex;
+                case 3: return account.operatingMargin * 100.0;
+                default: return account.output;
+            }
+        }
+
         private float GetMonthlyGrowthPct(string countryId)
         {
             IList<WorldState> history=bootstrap.History;
@@ -421,3 +524,4 @@ namespace GES.UI
         }
     }
 }
+

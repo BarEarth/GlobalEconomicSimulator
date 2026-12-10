@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using GES.Core;
 using GES.Data;
+using GES.Integrated;
 
 namespace GES.Engines
 {
@@ -24,6 +25,11 @@ namespace GES.Engines
 
         public WorldState CalculateNextMonth(WorldState current)
         {
+            return CalculateNextMonth(current, null);
+        }
+
+        public WorldState CalculateNextMonth(WorldState current, CountryMonthlyImpulse[] impulses)
+        {
             Validate(current);
             var next = Clone(current);
             next.monthsElapsed++;
@@ -33,6 +39,7 @@ namespace GES.Engines
             foreach (var c in next.countries)
             {
                 CountryState old = Find(current, c.countryId);
+                CountryMonthlyImpulse impulse = FindImpulse(impulses, c.countryId);
                 double oldGdp = old.realGdpBillion;
                 double confidenceGap = (old.confidenceIndex - 100.0) / 100.0;
 
@@ -42,9 +49,11 @@ namespace GES.Engines
                 double realRateGap = old.policyRateAnnualPct - old.inflationAnnualPct - p.NeutralRealRateAnnualPct;
                 // Convert the annual productivity trend to a monthly rate. Consumption and
                 // investment responses are monthly changes, with conservative prototype limits.
-                double investmentGrowth = Clamp(monthlyTrend - p.InvestmentRateSensitivity * realRateGap + 0.001 * confidenceGap,
+                double investmentGrowth = Clamp(monthlyTrend - p.InvestmentRateSensitivity * realRateGap + 0.001 * confidenceGap +
+                    (impulse == null ? 0.0 : impulse.investmentGrowthAdjustment),
                     -p.MaximumMonthlyInvestmentGrowthPct / 100.0, p.MaximumMonthlyInvestmentGrowthPct / 100.0);
-                double consumptionGrowth = Clamp(monthlyTrend + p.ConsumptionConfidenceSensitivity * confidenceGap,
+                double consumptionGrowth = Clamp(monthlyTrend + p.ConsumptionConfidenceSensitivity * confidenceGap +
+                    (impulse == null ? 0.0 : impulse.consumptionGrowthAdjustment),
                     -p.MaximumMonthlyConsumptionGrowthPct / 100.0, p.MaximumMonthlyConsumptionGrowthPct / 100.0);
 
                 double proposedConsumption = Math.Max(0.0, old.consumptionBillion * (1.0 + consumptionGrowth));
@@ -94,7 +103,8 @@ namespace GES.Engines
                 double inflationTargetAdjustment = (1.0 - p.InflationPersistence) *
                                                    (p.InflationTargetAnnualPct - old.inflationAnnualPct);
                 double demandInflation = p.DemandInflationCoefficient * outputGapPct;
-                c.inflationAnnualPct = Clamp(old.inflationAnnualPct + inflationTargetAdjustment + demandInflation, -2.0, 50.0);
+                double costPushInflation = impulse == null ? 0.0 : impulse.costPushInflationAnnualPct;
+                c.inflationAnnualPct = Clamp(old.inflationAnnualPct + inflationTargetAdjustment + demandInflation + costPushInflation, -2.0, 50.0);
 
                 double desiredRate = p.NeutralRealRateAnnualPct + p.InflationTargetAnnualPct +
                     p.TaylorInflationResponse * (c.inflationAnnualPct - p.InflationTargetAnnualPct) +
@@ -178,6 +188,14 @@ namespace GES.Engines
             throw new InvalidOperationException("Country missing: " + id);
         }
 
+        private static CountryMonthlyImpulse FindImpulse(CountryMonthlyImpulse[] impulses, string countryId)
+        {
+            if (impulses == null) return null;
+            foreach (CountryMonthlyImpulse impulse in impulses)
+                if (impulse != null && impulse.countryId == countryId) return impulse;
+            return null;
+        }
+
         private static WorldState Clone(WorldState s)
         {
             var copy = new CountryState[s.countries.Length];
@@ -218,3 +236,4 @@ namespace GES.Engines
         private static double Clamp(double v, double min, double max) { return Math.Max(min, Math.Min(max, v)); }
     }
 }
+
